@@ -47,6 +47,7 @@ The risk script uses Jenkins pipeline and candidate health results along with Pr
 - `scripts/risk_score.py`: transparent threshold-based risk score using candidate-version error metrics.
 - `scripts/wait_for_prometheus.py`: waits for Prometheus to scrape the newly deployed version before scoring it.
 - `risk-report.json`: archived Jenkins build artifact containing the score, measured metrics, and evidence for that run.
+- `PROJECT_DEMO_GUIDE.md`: architecture, scoring rules, demonstrated results, and presentation walkthrough.
 - `monitoring/`: scrape configuration and Prometheus alert rules.
 - `app/`: instrumented demo web application and container image definition.
 

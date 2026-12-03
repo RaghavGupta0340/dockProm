@@ -1,0 +1,81 @@
+# Project Demo and Evaluation Guide
+
+## Project summary
+
+This project demonstrates a containerized web app deployment controlled by Jenkins and monitored by Prometheus. Jenkins builds and deploys each candidate image, checks the app version and health, waits for Prometheus to scrape that candidate, and calculates a transparent rules-based risk score. If risk reaches the threshold, Jenkins restores and verifies the previous accepted image.
+
+The scoring script uses explicit rules. It is not machine learning.
+
+## Components
+
+| Component | Purpose |
+| --- | --- |
+| Docker Compose | Runs the app, Jenkins, and Prometheus containers. |
+| Flask demo app | Provides `/health`, `/version`, and version-labeled Prometheus metrics. Its demo mode generates HTTP 5xx responses. |
+| Jenkins | Checks out the GitHub repository, builds and deploys candidate images, calculates risk, and rolls back high-risk candidates. |
+| Prometheus | Scrapes app metrics and evaluates availability, error-rate, and memory alert rules. |
+| `risk_score.py` | Combines candidate health and Prometheus metrics into a readable JSON risk report. |
+| `wait_for_prometheus.py` | Prevents scoring before Prometheus has scraped the current candidate version. |
+
+## Deployment flow
+
+```text
+GitHub main
+    -> Jenkins checks out Jenkinsfile
+    -> Build risk-demo-app:build-N
+    -> Deploy candidate and verify expected version/health
+    -> Wait for Prometheus to scrape candidate metrics
+    -> Calculate rules-based risk score
+       -> LOW: record candidate as last known good
+       -> HIGH: restore last known good image and verify its health
+    -> Archive risk-report.json on the Jenkins build
+```
+
+## Risk rules
+
+The threshold is **40**. The report lists each signal and its contribution.
+
+| Signal | Score added |
+| --- | ---: |
+| Jenkins pipeline failed | +60 |
+| Jenkins pipeline unstable | +25 |
+| Candidate health check failed | +50 |
+| Prometheus app target is down | +50 |
+| Candidate HTTP 5xx ratio is at least 10% | +40 |
+| Candidate HTTP 5xx ratio is at least 2% | +20 |
+| App CPU is at least 0.80 cores | +15 |
+| App process memory is at least 256 MiB | +15 |
+
+Signals can add together. A score at or above 40 is HIGH. In this demo, Jenkins deliberately marks a high-risk build as failed after running the rollback. A red build status therefore indicates the candidate was rejected; check the rollback verification line to confirm recovery.
+
+## Demonstrated results
+
+- **Build #10, normal deployment:** score **0**, verdict **LOW**, Prometheus target up, and candidate health passed. Jenkins accepted `risk-demo-app:build-10`.
+- **Build #11, anomaly deployment:** candidate health passed, Prometheus target was up, and the candidate HTTP 5xx ratio reached **94.4%**. The score was **40 / HIGH**. Jenkins rolled back to `risk-demo-app:build-10` and reported: **“Rollback verification passed: build-10 is healthy.”**
+
+These outcomes show that health alone is not the only signal: the app can answer its health check while its request error rate makes the deployment unsafe to keep.
+
+## Live demonstration steps
+
+1. Open Jenkins at `http://localhost:8081` and select the `dockProm-risk-pipeline` job.
+2. Run **Build with Parameters** with `SIMULATE_ANOMALY` unchecked. Show the successful build and its `risk-report.json` artifact.
+3. Run it again with `SIMULATE_ANOMALY` checked. Show the HIGH risk score, automatic rollback, and rollback health verification in Console Output. The build is expected to finish as FAILURE because the risky candidate was rejected.
+4. Open `http://localhost:5000/health` and `http://localhost:5000/version` to show the restored version.
+5. Open Prometheus at `http://localhost:9090` and run `up{job="app"}`. A value of `1` means Prometheus is scraping the app.
+6. Compare the two build artifacts: the healthy report should be LOW; the anomaly report should show the high 5xx ratio and HIGH verdict.
+
+## How to read the risk report
+
+`risk-report.json` records the score, threshold, verdict, candidate version, sampled metrics, and evidence lines. A `null` error ratio means Prometheus did not yet have enough samples for a rate calculation. It does not by itself mean the app is unhealthy. The pipeline waits for the current candidate's first Prometheus scrape before scoring.
+
+## Limitations and future work
+
+- The score is an explainable rules-based demo, not a trained AI/ML prediction or a production deployment policy.
+- Prometheus alert rules are visible in Prometheus; external notifications are not configured.
+- The first deployment has no previous accepted image to restore.
+- The Jenkins container has access to the local Docker Engine socket. Keep this demo local and do not expose Jenkins publicly.
+
+## Short presentation explanation
+
+“Jenkins builds and deploys a versioned Docker image. The app exposes health and version endpoints and publishes metrics for Prometheus. After Prometheus scrapes the candidate version, a Python script scores its health and performance using readable rules. A low-risk candidate becomes the last known good version. A high-risk candidate—demonstrated by a high HTTP 5xx rate—is automatically rolled back, and Jenkins verifies that the previous version is healthy. The JSON report is archived with each build. This project uses rules-based scoring rather than machine learning.”
+
