@@ -29,6 +29,10 @@ services:
   jenkins:
     build:
       context: ./jenkins
+    # The mounted Docker socket is root:root with mode 660 on Docker Desktop.
+    # Add its group to Jenkins without running the Jenkins process as root.
+    group_add:
+      - "0"
     ports:
       - "8081:8080"
       - "50000:50000"
@@ -43,3 +47,4 @@ services:
 volumes:
   prometheus-data:
   jenkins-home:
+
