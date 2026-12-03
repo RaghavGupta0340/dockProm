@@ -1,0 +1,45 @@
+services:
+  app:
+    image: ${APP_IMAGE:-risk-demo-app:local}
+    build:
+      context: ./app
+    environment:
+      APP_VERSION: ${APP_VERSION:-local}
+    ports:
+      - "5000:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  prometheus:
+    image: risk-demo-prometheus:local
+    build:
+      context: ./monitoring
+    ports:
+      - "9090:9090"
+    volumes:
+      - prometheus-data:/prometheus
+    depends_on:
+      app:
+        condition: service_started
+
+  jenkins:
+    build:
+      context: ./jenkins
+    ports:
+      - "8081:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      # This lets Jenkins run Docker commands against the local Docker Engine.
+      # Anyone able to control this Jenkins instance can control that Engine.
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus-data:
+  jenkins-home:

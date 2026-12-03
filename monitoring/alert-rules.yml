@@ -1,0 +1,31 @@
+groups:
+  - name: risk-demo
+    rules:
+      - alert: DemoAppUnavailable
+        expr: up{job="app"} == 0
+        for: 20s
+        labels:
+          severity: critical
+        annotations:
+          summary: Demo app metrics endpoint is unavailable
+
+      - alert: DemoAppHighErrorRate
+        expr: |
+          (
+            sum(rate(app_http_requests_total{job="app",status=~"5.."}[1m]))
+            /
+            clamp_min(sum(rate(app_http_requests_total{job="app"}[1m])), 0.001)
+          ) > 0.10
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 10 percent of app requests are failing
+
+      - alert: DemoAppHighMemory
+        expr: process_resident_memory_bytes{job="app"} > 268435456
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Demo app process memory is above 256 MiB

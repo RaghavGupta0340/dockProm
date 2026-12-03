@@ -1,0 +1,75 @@
+pipeline {
+    agent any
+
+    parameters {
+        booleanParam(name: 'SIMULATE_ANOMALY', defaultValue: false, description: 'Inject HTTP errors after the candidate health check to demonstrate risk scoring and rollback. Run once normally first.')
+    }
+
+    environment {
+        COMPOSE_PROJECT_NAME = 'risk-demo'
+        APP_IMAGE = "risk-demo-app:build-${BUILD_NUMBER}"
+        APP_VERSION = "build-${BUILD_NUMBER}"
+        PROMETHEUS_URL = 'http://prometheus:9090'
+        RISK_THRESHOLD = '40'
+    }
+
+    stages {
+        stage('Build candidate image') {
+            steps {
+                sh 'docker-compose -f compose.yaml build app'
+            }
+        }
+
+        stage('Record previous version') {
+            steps {
+                script {
+                    env.PREVIOUS_IMAGE = fileExists('.last-good-image') ? readFile('.last-good-image').trim() : ''
+                    echo env.PREVIOUS_IMAGE ? "Previous good image: ${env.PREVIOUS_IMAGE}" : 'No previous good image recorded yet.'
+                }
+            }
+        }
+
+        stage('Deploy candidate') {
+            steps {
+                sh 'docker-compose -f compose.yaml up -d --no-build app'
+                sh 'python3 scripts/wait_for_app.py --url http://app:5000/health --timeout 60'
+            }
+        }
+
+        stage('Optional anomaly injection') {
+            when {
+                expression { params.SIMULATE_ANOMALY }
+            }
+            steps {
+                sh 'python3 scripts/inject_anomaly.py --url http://app:5000'
+            }
+        }
+
+        stage('Calculate deployment risk') {
+            steps {
+                sh "python3 scripts/risk_score.py --prometheus-url ${PROMETHEUS_URL} --pipeline-status success --candidate-health passed --threshold ${RISK_THRESHOLD} --fail-on-high"
+            }
+        }
+
+        stage('Mark version good') {
+            steps {
+                writeFile file: '.last-good-image', text: "${env.APP_IMAGE}\n"
+                echo "Accepted ${env.APP_IMAGE} as the current good version."
+            }
+        }
+    }
+
+    post {
+        failure {
+            script {
+                if (env.PREVIOUS_IMAGE?.trim()) {
+                    echo "Risk or deployment check failed. Rolling back to ${env.PREVIOUS_IMAGE}."
+                    def previousVersion = env.PREVIOUS_IMAGE.tokenize(':').last()
+                    sh "APP_IMAGE='${env.PREVIOUS_IMAGE}' APP_VERSION='${previousVersion}' docker-compose -f compose.yaml up -d --no-build app"
+                } else {
+                    echo 'No previous good version is recorded; automatic rollback is unavailable on the first deployment.'
+                }
+            }
+        }
+    }
+}
