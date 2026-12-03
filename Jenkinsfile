@@ -53,7 +53,7 @@ pipeline {
 
         stage('Calculate deployment risk') {
             steps {
-                sh "python3 scripts/risk_score.py --prometheus-url ${PROMETHEUS_URL} --candidate-version ${APP_VERSION} --pipeline-status success --candidate-health passed --threshold ${RISK_THRESHOLD} --fail-on-high"
+                sh "python3 scripts/risk_score.py --prometheus-url ${PROMETHEUS_URL} --candidate-version ${APP_VERSION} --pipeline-status success --candidate-health passed --threshold ${RISK_THRESHOLD} --output risk-report.json --fail-on-high"
             }
         }
 
@@ -66,6 +66,9 @@ pipeline {
     }
 
     post {
+        always {
+            archiveArtifacts artifacts: 'risk-report.json', allowEmptyArchive: true
+        }
         failure {
             script {
                 if (env.PREVIOUS_IMAGE?.trim()) {
