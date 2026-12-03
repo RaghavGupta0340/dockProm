@@ -32,7 +32,7 @@ pipeline {
         stage('Deploy candidate') {
             steps {
                 sh 'docker-compose -f compose.yaml up -d --no-build app'
-                sh 'python3 scripts/wait_for_app.py --url http://app:5000/health --timeout 60'
+                sh 'python3 scripts/wait_for_app.py --url http://app:5000/health --timeout 60 --expected-version "$APP_VERSION"'
             }
         }
 
@@ -66,6 +66,8 @@ pipeline {
                     echo "Risk or deployment check failed. Rolling back to ${env.PREVIOUS_IMAGE}."
                     def previousVersion = env.PREVIOUS_IMAGE.tokenize(':').last()
                     sh "APP_IMAGE='${env.PREVIOUS_IMAGE}' APP_VERSION='${previousVersion}' docker-compose -f compose.yaml up -d --no-build app"
+                    sh "python3 scripts/wait_for_app.py --url http://app:5000/health --timeout 60 --expected-version '${previousVersion}'"
+                    echo "Rollback verification passed: ${previousVersion} is healthy."
                 } else {
                     echo 'No previous good version is recorded; automatic rollback is unavailable on the first deployment.'
                 }
@@ -73,3 +75,4 @@ pipeline {
         }
     }
 }
+

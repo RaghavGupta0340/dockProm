@@ -35,7 +35,7 @@ The Jenkins container is configured to use the local Docker Engine socket so it 
 ## Demo the scoring and rollback
 
 1. Run the Jenkins job once and confirm the app reports its `build-N` version at `http://localhost:5000/version`.
-2. Run the Jenkins job again with `SIMULATE_ANOMALY` selected. Jenkins will inject HTTP errors after the health check, calculate a high risk score, and restore the last accepted image.
+2. Run the Jenkins job again with `SIMULATE_ANOMALY` selected. Jenkins will inject HTTP errors after the health check, calculate a high risk score, restore the last accepted image, and verify that the restored version is healthy.
 3. Check the Jenkins console output and Prometheus targets/alerts for evidence.
 
 The risk script uses Jenkins pipeline and candidate health results along with Prometheus signals: a down target, elevated HTTP 5xx ratio, high CPU, and high process memory. The exact thresholds and evidence are printed as JSON. If Prometheus has not collected enough data, the report flags that limitation; run a normal healthy deployment first and wait for metric samples before demonstrating metric-based scoring.
@@ -43,7 +43,7 @@ The risk script uses Jenkins pipeline and candidate health results along with Pr
 ## Main files
 
 - `compose.yaml`: local app, Jenkins, and Prometheus services.
-- `Jenkinsfile`: build, deploy, health check, risk decision, and rollback flow.
+- `Jenkinsfile`: build, deploy, version-aware health checks, risk decision, rollback, and rollback verification flow.
 - `scripts/risk_score.py`: transparent threshold-based risk score.
 - `monitoring/`: scrape configuration and Prometheus alert rules.
 - `app/`: instrumented demo web application and container image definition.
@@ -58,3 +58,4 @@ The risk script uses Jenkins pipeline and candidate health results along with Pr
 ## AI use disclosure
 
 OpenAI Codex assisted with the initial project scaffolding and explanations. The student should review the implementation, make their own changes, and be ready to explain the tools, configuration, risk rules, and rollback flow during evaluation.
+
