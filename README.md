@@ -1,6 +1,6 @@
 # Docker + Jenkins + Prometheus Deployment Risk Demo
 
-This local course project builds a web app image, deploys it with Jenkins, reads live Prometheus metrics, calculates an explainable rules-based risk score, and restores the last accepted image if the score is high or the health check fails. It does not use machine learning.
+This local course project builds a web app image, deploys it with Jenkins, waits for Prometheus to scrape that exact app version, calculates an explainable rules-based risk score from that version's metrics, and restores the last accepted image if the score is high or a health check fails. It does not use machine learning.
 
 ## Architecture
 
@@ -35,7 +35,7 @@ The Jenkins container is configured to use the local Docker Engine socket so it 
 ## Demo the scoring and rollback
 
 1. Run the Jenkins job once and confirm the app reports its `build-N` version at `http://localhost:5000/version`.
-2. Run the Jenkins job again with `SIMULATE_ANOMALY` selected. Jenkins will inject HTTP errors after the health check, calculate a high risk score, restore the last accepted image, and verify that the restored version is healthy.
+2. Run the Jenkins job again with `SIMULATE_ANOMALY` selected. Jenkins will inject HTTP errors after the health check, wait for Prometheus to scrape the candidate version, calculate a high risk score using that version's metrics, restore the last accepted image, and verify that the restored version is healthy.
 3. Check the Jenkins console output and Prometheus targets/alerts for evidence.
 
 The risk script uses Jenkins pipeline and candidate health results along with Prometheus signals: a down target, elevated HTTP 5xx ratio, high CPU, and high process memory. The exact thresholds and evidence are printed as JSON. If Prometheus has not collected enough data, the report flags that limitation; run a normal healthy deployment first and wait for metric samples before demonstrating metric-based scoring.
@@ -44,7 +44,8 @@ The risk script uses Jenkins pipeline and candidate health results along with Pr
 
 - `compose.yaml`: local app, Jenkins, and Prometheus services.
 - `Jenkinsfile`: build, deploy, version-aware health checks, risk decision, rollback, and rollback verification flow.
-- `scripts/risk_score.py`: transparent threshold-based risk score.
+- `scripts/risk_score.py`: transparent threshold-based risk score using candidate-version error metrics.
+- `scripts/wait_for_prometheus.py`: waits for Prometheus to scrape the newly deployed version before scoring it.
 - `monitoring/`: scrape configuration and Prometheus alert rules.
 - `app/`: instrumented demo web application and container image definition.
 

@@ -27,6 +27,7 @@ def scalar(results):
 def main():
     parser = argparse.ArgumentParser(description="Score deployment risk using simple, documented rules.")
     parser.add_argument("--prometheus-url", default="http://localhost:9090")
+    parser.add_argument("--candidate-version", help="Score HTTP errors for this app version only.")
     parser.add_argument("--pipeline-status", choices=("success", "unstable", "failure"), default="success")
     parser.add_argument("--candidate-health", choices=("passed", "failed"), default="passed")
     parser.add_argument("--threshold", type=int, default=40)
@@ -52,9 +53,10 @@ def main():
         evidence.append("Candidate health check failed: +50")
     else:
         evidence.append("Candidate health check passed: +0")
+    version_matcher = f',version="{args.candidate_version}"' if args.candidate_version else ""
     queries = {
         "app_up": 'min(up{job="app"})',
-        "error_ratio": 'sum(rate(app_http_requests_total{job="app",status=~"5.."}[2m])) / clamp_min(sum(rate(app_http_requests_total{job="app"}[2m])), 0.001)',
+        "error_ratio": f'sum(rate(app_http_requests_total{{job="app",status=~"5.."{version_matcher}}}[2m])) / clamp_min(sum(rate(app_http_requests_total{{job="app"{version_matcher}}}[2m])), 0.001)',
         "cpu_cores": 'rate(process_cpu_seconds_total{job="app"}[2m])',
         "memory_bytes": 'process_resident_memory_bytes{job="app"}',
     }
@@ -101,6 +103,7 @@ def main():
         "verdict": verdict,
         "pipeline_status": args.pipeline_status,
         "candidate_health": args.candidate_health,
+        "candidate_version": args.candidate_version,
         "metrics": metrics,
         "evidence": evidence or ["No configured risk conditions were met."],
         "scoring_note": "This is a transparent rules-based score, not a trained machine-learning prediction.",
@@ -117,3 +120,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

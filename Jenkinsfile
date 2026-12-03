@@ -36,6 +36,12 @@ pipeline {
             }
         }
 
+        stage('Wait for Prometheus scrape') {
+            steps {
+                sh 'python3 scripts/wait_for_prometheus.py --prometheus-url "$PROMETHEUS_URL" --expected-version "$APP_VERSION" --timeout 45'
+            }
+        }
+
         stage('Optional anomaly injection') {
             when {
                 expression { params.SIMULATE_ANOMALY }
@@ -47,7 +53,7 @@ pipeline {
 
         stage('Calculate deployment risk') {
             steps {
-                sh "python3 scripts/risk_score.py --prometheus-url ${PROMETHEUS_URL} --pipeline-status success --candidate-health passed --threshold ${RISK_THRESHOLD} --fail-on-high"
+                sh "python3 scripts/risk_score.py --prometheus-url ${PROMETHEUS_URL} --candidate-version ${APP_VERSION} --pipeline-status success --candidate-health passed --threshold ${RISK_THRESHOLD} --fail-on-high"
             }
         }
 
