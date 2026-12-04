@@ -3,6 +3,7 @@ pipeline {
 
     parameters {
         booleanParam(name: 'SIMULATE_ANOMALY', defaultValue: false, description: 'Inject HTTP errors after the candidate health check to demonstrate risk scoring and rollback. Run once normally first.')
+        booleanParam(name: 'SIMULATE_RESOURCE_ANOMALY', defaultValue: false, description: 'Start a bounded CPU and memory load to demonstrate Prometheus alerts and risk-based rollback. Run once normally first.')
     }
 
     environment {
@@ -51,6 +52,15 @@ pipeline {
             }
         }
 
+        stage('Optional resource anomaly injection') {
+            when {
+                expression { params.SIMULATE_RESOURCE_ANOMALY }
+            }
+            steps {
+                sh 'python3 scripts/inject_resource_anomaly.py --url http://app:5000'
+            }
+        }
+
         stage('Calculate deployment risk') {
             steps {
                 sh "python3 scripts/risk_score.py --prometheus-url ${PROMETHEUS_URL} --candidate-version ${APP_VERSION} --pipeline-status success --candidate-health passed --threshold ${RISK_THRESHOLD} --output risk-report.json --fail-on-high"
@@ -84,4 +94,3 @@ pipeline {
         }
     }
 }
-

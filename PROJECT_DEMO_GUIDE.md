@@ -13,7 +13,7 @@ The scoring script uses explicit rules. It is not machine learning.
 | Docker Compose | Runs the app, Jenkins, and Prometheus containers. |
 | Flask demo app | Provides `/health`, `/version`, and version-labeled Prometheus metrics. Its demo mode generates HTTP 5xx responses. |
 | Jenkins | Checks out the GitHub repository, builds and deploys candidate images, calculates risk, and rolls back high-risk candidates. |
-| Prometheus | Scrapes app metrics and evaluates availability, error-rate, and memory alert rules. |
+| Prometheus | Scrapes app metrics and evaluates availability, error-rate, CPU, and memory alert rules. |
 | `risk_score.py` | Combines candidate health and Prometheus metrics into a readable JSON risk report. |
 | `wait_for_prometheus.py` | Prevents scoring before Prometheus has scraped the current candidate version. |
 
@@ -43,8 +43,8 @@ The threshold is **40**. The report lists each signal and its contribution.
 | Prometheus app target is down | +50 |
 | Candidate HTTP 5xx ratio is at least 10% | +40 |
 | Candidate HTTP 5xx ratio is at least 2% | +20 |
-| App CPU is at least 0.80 cores | +15 |
-| App process memory is at least 256 MiB | +15 |
+| App CPU is at least 0.80 cores | +25 |
+| App process memory is at least 256 MiB | +25 |
 
 Signals can add together. A score at or above 40 is HIGH. In this demo, Jenkins deliberately marks a high-risk build as failed after running the rollback. A red build status therefore indicates the candidate was rejected; check the rollback verification line to confirm recovery.
 
@@ -60,9 +60,10 @@ These outcomes show that health alone is not the only signal: the app can answer
 1. Open Jenkins at `http://localhost:8081` and select the `dockProm-risk-pipeline` job.
 2. Run **Build with Parameters** with `SIMULATE_ANOMALY` unchecked. Show the successful build and its `risk-report.json` artifact.
 3. Run it again with `SIMULATE_ANOMALY` checked. Show the HIGH risk score, automatic rollback, and rollback health verification in Console Output. The build is expected to finish as FAILURE because the risky candidate was rejected.
-4. Open `http://localhost:5000/health` and `http://localhost:5000/version` to show the restored version.
-5. Open Prometheus at `http://localhost:9090` and run `up{job="app"}`. A value of `1` means Prometheus is scraping the app.
-6. Compare the two build artifacts: the healthy report should be LOW; the anomaly report should show the high 5xx ratio and HIGH verdict.
+4. For the resource demonstration, first run a normal build with `SIMULATE_RESOURCE_ANOMALY` unchecked. Then run **Build with Parameters** with only `SIMULATE_RESOURCE_ANOMALY` checked. Jenkins starts a bounded 90-second CPU load and 300 MiB memory allocation; Prometheus evaluates CPU and memory alerts, and the combined resource risk score reaches HIGH so Jenkins rolls back.
+5. Open `http://localhost:5000/health` and `http://localhost:5000/version` to show the restored version.
+6. Open Prometheus at `http://localhost:9090` and run `up{job="app"}`. A value of `1` means Prometheus is scraping the app. Under **Alerts**, inspect `DemoAppHighCPU` and `DemoAppHighMemory` during the resource run.
+7. Compare the build artifacts: a healthy report should be LOW; the HTTP anomaly report should show a high 5xx ratio; the resource anomaly report should show CPU and memory evidence and a HIGH verdict.
 
 ## How to read the risk report
 
@@ -72,10 +73,10 @@ These outcomes show that health alone is not the only signal: the app can answer
 
 - The score is an explainable rules-based demo, not a trained AI/ML prediction or a production deployment policy.
 - Prometheus alert rules are visible in Prometheus; external notifications are not configured.
+- The resource anomaly is intentionally bounded to 30–120 seconds and at most 320 MiB of additional app memory. It is for a local classroom demonstration.
 - The first deployment has no previous accepted image to restore.
 - The Jenkins container has access to the local Docker Engine socket. Keep this demo local and do not expose Jenkins publicly.
 
 ## Short presentation explanation
 
 “Jenkins builds and deploys a versioned Docker image. The app exposes health and version endpoints and publishes metrics for Prometheus. After Prometheus scrapes the candidate version, a Python script scores its health and performance using readable rules. A low-risk candidate becomes the last known good version. A high-risk candidate—demonstrated by a high HTTP 5xx rate—is automatically rolled back, and Jenkins verifies that the previous version is healthy. The JSON report is archived with each build. This project uses rules-based scoring rather than machine learning.”
-

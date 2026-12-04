@@ -11,6 +11,8 @@ app = Flask(__name__)
 version = os.getenv("APP_VERSION", "local")
 failure_mode = False
 failure_lock = threading.Lock()
+resource_lock = threading.Lock()
+resource_buffers = []
 
 http_requests = Counter(
     "app_http_requests_total",
@@ -70,9 +72,47 @@ def get_version():
     return jsonify(version=version)
 
 
+def run_resource_load(duration_seconds, memory_mib):
+    """Keep a bounded memory allocation and CPU loop alive for the demo window."""
+    buffer = bytearray(memory_mib * 1024 * 1024)
+    for offset in range(0, len(buffer), 4096):
+        buffer[offset] = 1
+    with resource_lock:
+        resource_buffers.append(buffer)
+    deadline = time.monotonic() + duration_seconds
+    try:
+        while time.monotonic() < deadline:
+            sum(range(10000))
+    finally:
+        with resource_lock:
+            resource_buffers.remove(buffer)
+
+
+@app.post("/demo/resource-anomaly")
+def resource_anomaly():
+    duration_seconds = request.args.get("seconds", default=90, type=int)
+    memory_mib = request.args.get("memory_mib", default=300, type=int)
+    if not 30 <= duration_seconds <= 120:
+        return jsonify(error="seconds must be between 30 and 120"), 400
+    if not 0 <= memory_mib <= 320:
+        return jsonify(error="memory_mib must be between 0 and 320"), 400
+
+    worker = threading.Thread(
+        target=run_resource_load,
+        args=(duration_seconds, memory_mib),
+        daemon=True,
+    )
+    worker.start()
+    return jsonify(
+        message="bounded resource anomaly started",
+        duration_seconds=duration_seconds,
+        memory_mib=memory_mib,
+        version=version,
+    ), 202
+
+
 app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/metrics": make_wsgi_app()})
 
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
-

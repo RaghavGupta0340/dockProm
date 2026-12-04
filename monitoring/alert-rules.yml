@@ -29,3 +29,11 @@ groups:
           severity: warning
         annotations:
           summary: Demo app process memory is above 256 MiB
+
+      - alert: DemoAppHighCPU
+        expr: rate(process_cpu_seconds_total{job="app"}[1m]) > 0.80
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: Demo app is using more than 0.80 CPU cores

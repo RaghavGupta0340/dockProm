@@ -57,7 +57,7 @@ def main():
     queries = {
         "app_up": 'min(up{job="app"})',
         "error_ratio": f'sum(rate(app_http_requests_total{{job="app",status=~"5.."{version_matcher}}}[2m])) / clamp_min(sum(rate(app_http_requests_total{{job="app"{version_matcher}}}[2m])), 0.001)',
-        "cpu_cores": 'rate(process_cpu_seconds_total{job="app"}[2m])',
+        "cpu_cores": 'rate(process_cpu_seconds_total{job="app"}[1m])',
         "memory_bytes": 'process_resident_memory_bytes{job="app"}',
     }
 
@@ -85,13 +85,13 @@ def main():
 
     cpu_cores = metrics["cpu_cores"]
     if cpu_cores is not None and cpu_cores >= 0.80:
-        score += 15
-        evidence.append(f"App CPU is {cpu_cores:.2f} cores (at least 0.80): +15")
+        score += 25
+        evidence.append(f"App CPU is {cpu_cores:.2f} cores (at least 0.80): +25")
 
     memory = metrics["memory_bytes"]
     if memory is not None and memory >= 268435456:
-        score += 15
-        evidence.append(f"App memory is {memory / 1048576:.0f} MiB (at least 256 MiB): +15")
+        score += 25
+        evidence.append(f"App memory is {memory / 1048576:.0f} MiB (at least 256 MiB): +25")
 
     if not any(value is not None for value in metrics.values()):
         evidence.append("No usable monitoring values were found; confirm Prometheus is scraping the app before relying on this score.")
@@ -120,4 +120,3 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
-
