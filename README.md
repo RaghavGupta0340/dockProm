@@ -3,7 +3,8 @@
 This local course project builds a web app image, deploys it with Jenkins, waits for Prometheus to scrape that exact app version, calculates an explainable rules-based risk score from that version's metrics, and restores the last accepted image if the score is high or a health check fails. It does not use machine learning.
 SCM polling verification: Jenkins detected this README update.
 ## Architecture
-
+GitHub Actions CI
+GitHub Actions checks Python syntax, validates the Docker Compose configuration, and builds the application image for pushes and pull requests.
 ```text
 Git checkout -> Jenkins -> build candidate image -> deploy app -> health check
                                            |                         |
