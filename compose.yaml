@@ -29,6 +29,8 @@ services:
   jenkins:
     build:
       context: ./jenkins
+    environment:
+      JAVA_OPTS: "-Dorg.apache.commons.jelly.tags.fmt.timeZone=Asia/Kolkata"
     # The mounted Docker socket is root:root with mode 660 on Docker Desktop.
     # Add its group to Jenkins without running the Jenkins process as root.
     group_add:
@@ -47,4 +49,3 @@ services:
 volumes:
   prometheus-data:
   jenkins-home:
-
