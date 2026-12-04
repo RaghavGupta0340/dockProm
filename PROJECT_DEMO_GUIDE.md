@@ -23,7 +23,8 @@ The scoring script uses explicit rules. It is not machine learning.
 
 ```text
 GitHub main
-    -> Jenkins checks out Jenkinsfile
+    -> Jenkins polls GitHub every two minutes
+    -> Jenkins checks out Jenkinsfile (only one deployment runs at a time)
     -> Build risk-demo-app:build-N
     -> Deploy candidate and verify expected version/health
     -> Wait for Prometheus to scrape candidate metrics
@@ -67,6 +68,10 @@ These outcomes show that health alone is not the only signal: the app can answer
 6. Open Prometheus at `http://localhost:9090` and run `up{job="app"}`. A value of `1` means Prometheus is scraping the app. Under **Alerts**, inspect `DemoAppHighCPU` and `DemoAppHighMemory` during the resource run.
 7. Open `http://localhost:8082/alerts` and show the webhook inbox entries for the firing and resolved resource alerts.
 8. Compare the build artifacts: a healthy report should be LOW; the HTTP anomaly report should show a high 5xx ratio; the resource anomaly report should show CPU and memory evidence and a HIGH verdict.
+
+## Automatic GitHub builds
+
+The Jenkins pipeline checks the public GitHub repository every two minutes and starts a build when it detects a new commit. After adding this trigger to the Jenkinsfile, run one build manually so Jenkins loads the updated pipeline definition. Subsequent commits are picked up by polling. The job disables concurrent builds because all pipeline runs deploy to the same local Compose app container. This polling setup does not require GitHub to reach local Jenkins over the internet.
 
 ## How to read the risk report
 

@@ -1,6 +1,14 @@
 pipeline {
     agent any
 
+    options {
+        disableConcurrentBuilds()
+    }
+
+    triggers {
+        pollSCM('H/2 * * * *')
+    }
+
     parameters {
         booleanParam(name: 'SIMULATE_ANOMALY', defaultValue: false, description: 'Inject HTTP errors after the candidate health check to demonstrate risk scoring and rollback. Run once normally first.')
         booleanParam(name: 'SIMULATE_RESOURCE_ANOMALY', defaultValue: false, description: 'Start a bounded CPU and memory load to demonstrate Prometheus alerts and risk-based rollback. Run once normally first.')

@@ -36,7 +36,8 @@ Git checkout -> Jenkins -> build candidate image -> deploy app -> health check
 2. From this folder, run `docker compose -p risk-demo up -d --build`.
 3. Read this project's Jenkins first-run password with `docker compose -p risk-demo exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword`, then finish the Jenkins setup wizard.
 4. Open Prometheus at `http://localhost:9090`, Alertmanager at `http://localhost:9093`, and the webhook inbox at `http://localhost:8082/alerts`. This project's Jenkins is at `http://localhost:8081` so it can run alongside an existing Jenkins on port 8080. Create a Pipeline job pointing at this repository and use the repository `Jenkinsfile`.
-5. Run the job once with `SIMULATE_ANOMALY` off to establish the first accepted image. A first deployment has no prior version to roll back to.
+5. Run the job once manually with both anomaly options off. This activates SCM polling and establishes the first accepted image. A first deployment has no prior version to roll back to.
+6. Jenkins checks GitHub every two minutes and starts a build when it detects a new repository commit. It queues runs instead of allowing deployments to overlap. This works with local Jenkins without exposing it to the public internet.
 
 The Jenkins container is configured to use the local Docker Engine socket so it can build and replace containers. This gives Jenkins control of the local Docker Engine. Only run this educational setup on a machine where you trust the Jenkins instance and its credentials; do not expose Jenkins to the public internet.
 
@@ -51,7 +52,7 @@ The risk script uses Jenkins pipeline and candidate health results along with Pr
 ## Main files
 
 - `compose.yaml`: local app, Jenkins, Prometheus, Alertmanager, and webhook inbox services.
-- `Jenkinsfile`: build, deploy, version-aware health checks, risk decision, rollback, and rollback verification flow.
+- `Jenkinsfile`: GitHub SCM polling, single-build-at-a-time protection, deployment, health checks, risk decision, and rollback verification.
 - `scripts/risk_score.py`: transparent threshold-based risk score using candidate-version error metrics.
 - `scripts/wait_for_prometheus.py`: waits for Prometheus to scrape the newly deployed version before scoring it.
 - `risk-report.json`: archived Jenkins build artifact containing the score, measured metrics, and evidence for that run.
@@ -67,6 +68,7 @@ The risk script uses Jenkins pipeline and candidate health results along with Pr
 - The first deployment cannot roll back because there is no previous accepted image.
 - Alerts are delivered to the local webhook inbox; email and Slack delivery are not configured.
 - Alert notifications do not trigger Jenkins directly; Jenkins rollback remains controlled by health checks and the risk score.
+- Jenkins checks GitHub on a two-minute polling schedule rather than receiving an inbound GitHub webhook.
 
 ## AI use disclosure
 
