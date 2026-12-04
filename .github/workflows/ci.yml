@@ -1,0 +1,33 @@
+name: Project CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-build:
+    name: Validate project and build app image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Check Python syntax
+        run: python3 -m compileall -q app scripts webhook-inbox
+
+      - name: Validate Docker Compose configuration
+        run: docker compose -p risk-demo config --quiet
+
+      - name: Build demo app image
+        run: docker build -t dockprom-app:ci ./app
