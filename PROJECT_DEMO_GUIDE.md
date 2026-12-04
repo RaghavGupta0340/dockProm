@@ -10,10 +10,12 @@ The scoring script uses explicit rules. It is not machine learning.
 
 | Component | Purpose |
 | --- | --- |
-| Docker Compose | Runs the app, Jenkins, and Prometheus containers. |
+| Docker Compose | Runs the app, Jenkins, Prometheus, Alertmanager, and local webhook inbox. |
 | Flask demo app | Provides `/health`, `/version`, and version-labeled Prometheus metrics. Its demo mode generates HTTP 5xx responses. |
 | Jenkins | Checks out the GitHub repository, builds and deploys candidate images, calculates risk, and rolls back high-risk candidates. |
 | Prometheus | Scrapes app metrics and evaluates availability, error-rate, CPU, and memory alert rules. |
+| Alertmanager | Groups alerts and sends firing and resolved events to the local webhook receiver. |
+| Webhook inbox | Displays received alert events as JSON at `http://localhost:8082/alerts`. |
 | `risk_score.py` | Combines candidate health and Prometheus metrics into a readable JSON risk report. |
 | `wait_for_prometheus.py` | Prevents scoring before Prometheus has scraped the current candidate version. |
 
@@ -63,7 +65,8 @@ These outcomes show that health alone is not the only signal: the app can answer
 4. For the resource demonstration, first run a normal build with `SIMULATE_RESOURCE_ANOMALY` unchecked. Then run **Build with Parameters** with only `SIMULATE_RESOURCE_ANOMALY` checked. Jenkins starts a bounded 90-second CPU load and 300 MiB memory allocation; Prometheus evaluates CPU and memory alerts, and the combined resource risk score reaches HIGH so Jenkins rolls back.
 5. Open `http://localhost:5000/health` and `http://localhost:5000/version` to show the restored version.
 6. Open Prometheus at `http://localhost:9090` and run `up{job="app"}`. A value of `1` means Prometheus is scraping the app. Under **Alerts**, inspect `DemoAppHighCPU` and `DemoAppHighMemory` during the resource run.
-7. Compare the build artifacts: a healthy report should be LOW; the HTTP anomaly report should show a high 5xx ratio; the resource anomaly report should show CPU and memory evidence and a HIGH verdict.
+7. Open `http://localhost:8082/alerts` and show the webhook inbox entries for the firing and resolved resource alerts.
+8. Compare the build artifacts: a healthy report should be LOW; the HTTP anomaly report should show a high 5xx ratio; the resource anomaly report should show CPU and memory evidence and a HIGH verdict.
 
 ## How to read the risk report
 
@@ -72,7 +75,7 @@ These outcomes show that health alone is not the only signal: the app can answer
 ## Limitations and future work
 
 - The score is an explainable rules-based demo, not a trained AI/ML prediction or a production deployment policy.
-- Prometheus alert rules are visible in Prometheus; external notifications are not configured.
+- Alerts are forwarded locally to the webhook inbox; email and Slack integrations are not configured.
 - The resource anomaly is intentionally bounded to 30–120 seconds and at most 320 MiB of additional app memory. It is for a local classroom demonstration.
 - The first deployment has no previous accepted image to restore.
 - The Jenkins container has access to the local Docker Engine socket. Keep this demo local and do not expose Jenkins publicly.

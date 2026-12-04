@@ -25,10 +25,32 @@ services:
     depends_on:
       app:
         condition: service_started
+      alertmanager:
+        condition: service_started
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    depends_on:
+      - webhook-inbox
+
+  webhook-inbox:
+    build:
+      context: ./webhook-inbox
+    ports:
+      - "127.0.0.1:8082:8080"
 
   jenkins:
     build:
       context: ./jenkins
+    environment:
+      JAVA_OPTS: "-Dorg.apache.commons.jelly.tags.fmt.timeZone=Asia/Kolkata"
     environment:
       JAVA_OPTS: "-Dorg.apache.commons.jelly.tags.fmt.timeZone=Asia/Kolkata"
     # The mounted Docker socket is root:root with mode 660 on Docker Desktop.

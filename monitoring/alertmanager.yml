@@ -1,0 +1,12 @@
+route:
+  receiver: local-webhook-inbox
+  group_by: [alertname]
+  group_wait: 2s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: local-webhook-inbox
+    webhook_configs:
+      - url: http://webhook-inbox:8080/alerts
+        send_resolved: true
