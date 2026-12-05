@@ -10,6 +10,7 @@ GitHub Actions validates changes; it does not deploy the app. After a pull reque
 
 ## Architecture
 ```text
+Jenkins + Prometheus Deployment Risk Demo
 GitHub pull request -> GitHub Actions CI -> merge to main -> Jenkins SCM poll
                                                              |
                                                              v
