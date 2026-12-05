@@ -6,6 +6,7 @@ SCM polling verification: Jenkins detected this README update.
 GitHub Actions CI
 GitHub Actions checks Python syntax, validates the Docker Compose configuration, and builds the application image for pushes and pull requests.
 ```text
+Jenkins + Prometheus Deployment Risk Demo
 Git checkout -> Jenkins -> build candidate image -> deploy app -> health check
                                            |                         |
                                            +--> Prometheus <----------+
