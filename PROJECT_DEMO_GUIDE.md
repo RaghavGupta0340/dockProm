@@ -53,8 +53,8 @@ Signals can add together. A score at or above 40 is HIGH. In this demo, Jenkins 
 
 ## Demonstrated results
 
-- **Build #10, normal deployment:** score **0**, verdict **LOW**, Prometheus target up, and candidate health passed. Jenkins accepted `risk-demo-app:build-10`.
-- **Build #11, anomaly deployment:** candidate health passed, Prometheus target was up, and the candidate HTTP 5xx ratio reached **94.4%**. The score was **40 / HIGH**. Jenkins rolled back to `risk-demo-app:build-10` and reported: **“Rollback verification passed: build-10 is healthy.”**
+- **Normal deployment:** the example healthy report scored **0 / LOW**, with the Prometheus target up and candidate health passed. Jenkins accepted the candidate image.
+- **HTTP anomaly deployment:** an example candidate had a **94.4%** HTTP 5xx ratio and scored **40 / HIGH** while its health check still passed. Jenkins restored the previous accepted image and verified that it was healthy.
 
 These outcomes show that health alone is not the only signal: the app can answer its health check while its request error rate makes the deployment unsafe to keep.
 
@@ -71,7 +71,13 @@ These outcomes show that health alone is not the only signal: the app can answer
 
 ## Automatic GitHub builds
 
-The Jenkins pipeline checks the public GitHub repository every two minutes and starts a build when it detects a new commit. After adding this trigger to the Jenkinsfile, run one build manually so Jenkins loads the updated pipeline definition. Subsequent commits are picked up by polling. The job disables concurrent builds because all pipeline runs deploy to the same local Compose app container. This polling setup does not require GitHub to reach local Jenkins over the internet.
+The Jenkinsfile polls the configured Git branch every two minutes. After creating the Pipeline job from SCM, run one normal build to load the pipeline and establish the first accepted image. Later commits to the configured branch are picked up by polling. The job disables concurrent builds because all pipeline runs deploy to the same local Compose app container. This polling setup does not require GitHub to reach local Jenkins over the internet.
+
+## GitHub Actions pull request flow
+
+The `Project CI` workflow in `.github/workflows/ci.yml` runs on pull requests targeting `main`, pushes to `main`, and manual workflow runs. It checks Python syntax, validates `compose.yaml`, and builds the app image. It does not deploy the app; deployment, monitoring-based risk scoring, and rollback remain in Jenkins.
+
+For a code or documentation change, create a branch from `main`, commit the change to that branch, and open a pull request targeting `main`. Wait for **Validate project and build app image** to pass before merging. This repository's active `main` ruleset requires that check. After merge, the push to `main` also runs GitHub Actions, and Jenkins starts its own build when SCM polling detects the merge.
 
 ## How to read the risk report
 
@@ -84,6 +90,7 @@ The Jenkins pipeline checks the public GitHub repository every two minutes and s
 - The resource anomaly is intentionally bounded to 30–120 seconds and at most 320 MiB of additional app memory. It is for a local classroom demonstration.
 - The first deployment has no previous accepted image to restore.
 - The Jenkins container has access to the local Docker Engine socket. Keep this demo local and do not expose Jenkins publicly.
+- The `main` branch ruleset belongs to this GitHub repository and does not automatically carry over to a fork.
 
 ## Short presentation explanation
 

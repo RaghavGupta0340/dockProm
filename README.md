@@ -1,12 +1,19 @@
 # Docker + Jenkins + Prometheus Deployment Risk Demo
 
 This local course project builds a web app image, deploys it with Jenkins, waits for Prometheus to scrape that exact app version, calculates an explainable rules-based risk score from that version's metrics, and restores the last accepted image if the score is high or a health check fails. It does not use machine learning.
-SCM polling verification: Jenkins detected this README update.
+
+## GitHub Actions CI
+
+The `Project CI` workflow runs for pull requests targeting `main`, pushes to `main`, and manual runs. It checks Python syntax, validates the Compose configuration, and builds the demo app image. In this GitHub repository, the `main` branch ruleset requires a pull request and a passing `Validate project and build app image` check before merge.
+
+GitHub Actions validates changes; it does not deploy the app. After a pull request is merged, Jenkins detects the update through SCM polling and runs the deployment and risk/rollback pipeline.
+
 ## Architecture
-GitHub Actions CI
-GitHub Actions checks Python syntax, validates the Docker Compose configuration, and builds the application image for pushes and pull requests.
 ```text
-Git checkout -> Jenkins -> build candidate image -> deploy app -> health check
+GitHub pull request -> GitHub Actions CI -> merge to main -> Jenkins SCM poll
+                                                             |
+                                                             v
+                                    build candidate image -> deploy app -> health check
                                            |                         |
                                            +--> Prometheus <----------+
                                                   |
@@ -34,11 +41,15 @@ Git checkout -> Jenkins -> build candidate image -> deploy app -> health check
 ## Start the local stack
 
 1. Install Docker Desktop and start it in Linux container mode.
-2. From this folder, run `docker compose -p risk-demo up -d --build`.
-3. Read this project's Jenkins first-run password with `docker compose -p risk-demo exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword`, then finish the Jenkins setup wizard.
-4. Open Prometheus at `http://localhost:9090`, Alertmanager at `http://localhost:9093`, and the webhook inbox at `http://localhost:8082/alerts`. This project's Jenkins is at `http://localhost:8081` so it can run alongside an existing Jenkins on port 8080. Create a Pipeline job pointing at this repository and use the repository `Jenkinsfile`.
-5. Run the job once manually with both anomaly options off. This activates SCM polling and establishes the first accepted image. A first deployment has no prior version to roll back to.
-6. Jenkins checks GitHub every two minutes and starts a build when it detects a new repository commit. It queues runs instead of allowing deployments to overlap. This works with local Jenkins without exposing it to the public internet.
+2. From this folder, build and start the services with `docker compose -p risk-demo up -d --build`.
+3. Check startup with `docker compose -p risk-demo ps`.
+4. On a fresh installation, read the Jenkins first-run password with `docker compose -p risk-demo exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword`, then finish the setup wizard.
+5. Open Jenkins at `http://localhost:8081`. Create a Pipeline job using **Pipeline script from SCM**, select Git, enter this repository's URL, set the branch to `*/main`, and set the script path to `Jenkinsfile`. Port 8081 allows this project to run alongside another Jenkins on port 8080.
+6. Run the job once manually with both anomaly options off. This establishes the first accepted image and activates Jenkins SCM polling. A first deployment has no previous version to roll back to.
+7. Prometheus is at `http://localhost:9090`, Alertmanager at `http://localhost:9093`, the webhook inbox at `http://localhost:8082/alerts`, and the app health page at `http://localhost:5000/health`.
+8. Jenkins checks GitHub every two minutes and starts a build after a new commit reaches the configured branch. This works with local Jenkins without exposing it to the public internet.
+
+When finished, stop the project with `docker compose -p risk-demo stop`. This stops the services while retaining the Jenkins and Prometheus volumes. Run `docker compose -p risk-demo up -d` to resume later.
 
 The Jenkins container is configured to use the local Docker Engine socket so it can build and replace containers. This gives Jenkins control of the local Docker Engine. Only run this educational setup on a machine where you trust the Jenkins instance and its credentials; do not expose Jenkins to the public internet.
 
@@ -70,6 +81,7 @@ The risk script uses Jenkins pipeline and candidate health results along with Pr
 - Alerts are delivered to the local webhook inbox; email and Slack delivery are not configured.
 - Alert notifications do not trigger Jenkins directly; Jenkins rollback remains controlled by health checks and the risk score.
 - Jenkins checks GitHub on a two-minute polling schedule rather than receiving an inbound GitHub webhook.
+- GitHub branch protection is configured in this public repository; a separate clone or fork needs its own ruleset if the same merge requirement is desired.
 
 ## AI use disclosure
 
