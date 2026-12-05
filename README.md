@@ -3,7 +3,7 @@
 This local course project builds a web app image, deploys it with Jenkins, waits for Prometheus to scrape that exact app version, calculates an explainable rules-based risk score from that version's metrics, and restores the last accepted image if the score is high or a health check fails. It does not use machine learning.
 
 ## GitHub Actions CI
-
+#Workflow
 The `Project CI` workflow runs for pull requests targeting `main`, pushes to `main`, and manual runs. It checks Python syntax, validates the Compose configuration, and builds the demo app image. In this GitHub repository, the `main` branch ruleset requires a pull request and a passing `Validate project and build app image` check before merge.
 
 GitHub Actions validates changes; it does not deploy the app. After a pull request is merged, Jenkins detects the update through SCM polling and runs the deployment and risk/rollback pipeline.
